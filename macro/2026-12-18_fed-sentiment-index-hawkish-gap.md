@@ -46,13 +46,15 @@
   - `Gap > 0`：**Ahead of the Curve**（偏鹰背离，联储语气比通胀隐含立场更鹰派；`> +7` 为极端偏鹰警报）。
   - `Gap < 0`：**Behind the Curve**（偏鸽背离，联储语气滞后于通胀预期；`< -7` 为极端偏鸽警报）。
 
-![图 1：美联储政策语气指数与 1Y 预期通胀率双轴走势](../assets/fed-sentiment-index/01_fed_tone_vs_inflation.svg)
+[![图 1：美联储政策语气指数与 1Y 预期通胀率双轴走势](../assets/fed-sentiment-index/01_fed_tone_vs_inflation.svg)](https://gaohuatj.github.io/investment-research/fed-sentiment-index.html#sec-tone)  
+*提示：点击上方图表打开[动态交互版（支持缩放与精确读数）](https://gaohuatj.github.io/investment-research/fed-sentiment-index.html#sec-tone)｜[查看 0M–6M 领先滞后动态检验图](https://gaohuatj.github.io/investment-research/fed-sentiment-index.html#sec-leadlag)*
 
 ---
 
 ## 三、历史关键周期节点复盘
 
-![图 2：政策背离度 Hawkish Gap 极端阈值区间与股债周期对照](../assets/fed-sentiment-index/02_hawkish_gap_and_assets.svg)
+[![图 2：政策背离度 Hawkish Gap 极端阈值区间与股债周期对照](../assets/fed-sentiment-index/02_hawkish_gap_and_assets.svg)](https://gaohuatj.github.io/investment-research/fed-sentiment-index.html#sec-gap)  
+*提示：点击上方图表打开[动态交互版（支持 SPX+2Y / NDX+10Y 切换与联动缩放）](https://gaohuatj.github.io/investment-research/fed-sentiment-index.html#sec-gap)*
 
 | 时点 | 政策讲话数 | 联储语气 | 1Y 预期通胀 | 背离度 Gap | 历史宏观背景与后续演变 |
 | :--- | :---: | :---: | :---: | :---: | :--- |
@@ -69,7 +71,8 @@
 
 ## 四、跨资产胜率回测（SPX / 纳指 100 / 美债 2Y & 10Y）
 
-![图 3：极端背离触发后跨资产未来 1M-12M 胜率回测对比](../assets/fed-sentiment-index/03_cross_asset_winrate.svg)
+[![图 3：极端背离触发后跨资产未来 1M-12M 胜率回测对比](../assets/fed-sentiment-index/03_cross_asset_winrate.svg)](https://gaohuatj.github.io/investment-research/fed-sentiment-index.html#sec-winrate)  
+*提示：点击上方图表打开[动态交互版（覆盖 SPX / NDX / 美债 2Y & 10Y，支持全部触发月 / 独立事件口径切换）](https://gaohuatj.github.io/investment-research/fed-sentiment-index.html#sec-winrate)*
 
 回测样本覆盖 **2010-04 至 2026-12（共 201 个月）**，其中 `Gap > +7` 共触发 **21 个月（去重冷却期 $\ge 3$ 个月后为 10 次独立事件）**，`Gap < -7` 共触发 **6 个月（6 次独立事件）**。
 
