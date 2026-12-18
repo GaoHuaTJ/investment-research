@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>美联储政策语气指数（Fed Sentiment Index）与背离度动态看板</title>
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
+  <style>
+    :root {
+      --crimson: #9E1B22;
+      --crimson-soft: #F9EDED;
+      --navy: #1F4E79;
+      --green: #1E7E5B;
+      --amber: #D97706;
+      --bg: #F6F7F9;
+      --card: #FFFFFF;
+      --border: #E5E7EB;
+      --text: #111827;
+      --muted: #6B7280;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+    }
+    header {
+      background: linear-gradient(135deg, #7A1218 0%, #9E1B22 65%, #B82931 100%);
+      color: #fff;
+      padding: 26px 24px 22px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+    }
+    .wrap {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 0 20px;
+    }
+    header h1 {
+      margin: 0 0 8px;
+      font-size: 23px;
+      font-weight: 700;
+      letter-spacing: 0.2px;
+    }
+    header p {
+      margin: 0;
+      font-size: 13.5px;
+      color: rgba(255,255,255,0.88);
+    }
+    .top-links {
+      margin-top: 12px;
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .top-links a {
+      color: #fff;
+      text-decoration: none;
+      font-size: 12.5px;
+      padding: 5px 12px;
+      border-radius: 6px;
+      background: rgba(255,255,255,0.16);
+      border: 1px solid rgba(255,255,255,0.28);
+      transition: background 0.15s;
+    }
+    .top-links a:hover { background: rgba(255,255,255,0.26); }
+    main {
+      padding: 22px 0 48px;
+    }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+    .kpi {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-top: 3px solid var(--crimson);
+      border-radius: 10px;
+      padding: 14px 16px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.03);
+    }
+    .kpi.blue { border-top-color: var(--navy); }
+    .kpi.green { border-top-color: var(--green); }
+    .kpi .label { font-size: 12px; color: var(--muted); }
+    .kpi .val { font-size: 24px; font-weight: 700; margin: 4px 0 2px; color: var(--crimson); }
+    .kpi.blue .val { color: var(--navy); }
+    .kpi.green .val { color: var(--green); }
+    .kpi .sub { font-size: 12px; color: #4B5563; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 18px 20px;
+      margin-bottom: 18px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.03);
+    }
+    .card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .card-head h2 {
+      margin: 0;
+      font-size: 16.5px;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .card-desc {
+      margin: 0 0 12px;
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+    .chart-box {
+      width: 100%;
+      height: 430px;
+    }
+    .chart-box.tall { height: 470px; }
+    .btn-group {
+      display: inline-flex;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      overflow: hidden;
+    }
+    .btn-group button {
+      border: none;
+      background: #fff;
+      padding: 6px 12px;
+      font-size: 12.5px;
+      cursor: pointer;
+      color: #374151;
+    }
+    .btn-group button.active {
+      background: var(--crimson);
+      color: #fff;
+      font-weight: 600;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    th, td {
+      padding: 9px 10px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+    }
+    th {
+      background: var(--crimson-soft);
+      color: var(--crimson);
+      font-weight: 700;
+      font-size: 12.5px;
+    }
+    tr:hover td { background: #FAFAFA; }
+    .tag {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 99px;
+      font-size: 11.5px;
+      font-weight: 600;
+    }
+    .tag.hawk { background: #FDE8E8; color: #9E1B22; }
+    .tag.dove { background: #DEF7EC; color: #1E7E5B; }
+    footer {
+      text-align: center;
+      font-size: 12px;
+      color: var(--muted);
+      padding-top: 12px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <h1>美联储政策语气指数（Fed Sentiment Index）与通胀预期背离度动态看板</h1>
+      <p>数据区间：2010-01 至 2026-12（1,054 篇联储官网公开讲话，556 篇货币政策核心讲话）｜支持鼠标悬停读数、时间轴缩放与口径切换</p>
+      <div class="top-links">
+        <a href="index.html">← 返回研究看板索引</a>
+        <a href="https://github.com/GaoHuaTJ/investment-research/blob/main/macro/2026-12-18_fed-sentiment-index-hawkish-gap.md" target="_blank">阅读完整 Markdown 研报</a>
+        <a href="https://github.com/GaoHuaTJ/investment-research/raw/main/data/Fed_Sentiment_Index_2010_2026.xlsx" target="_blank">下载 Excel 底稿 (.xlsx)</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="kpi-grid">
+      <div class="kpi">
+        <div class="label">2026-12 美联储政策语气 (Fed Tone)</div>
+        <div class="val">+16.48</div>
+        <div class="sub">中性轴 = 0（&gt;0 偏鹰，&lt;0 偏鸽）</div>
+      </div>
+      <div class="kpi">
+        <div class="label">2026-12 背离度 (Hawkish Gap)</div>
+        <div class="val">+11.56</div>
+        <div class="sub">历史 98.0% 分位｜显著 Ahead of the Curve</div>
+      </div>
+      <div class="kpi blue">
+        <div class="label">通胀预期领先联储语气</div>
+        <div class="val">3 个月 (r = 0.723)</div>
+        <div class="sub">1Y 预期通胀当月 3.31% / 右移 3M 2.66%</div>
+      </div>
+      <div class="kpi green">
+        <div class="label">Gap &gt; +7 触发后 6M 债牛胜率</div>
+        <div class="val">61.1%</div>
+        <div class="sub">美债 2Y 收益率下行胜率（基准 39.0%）</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h2>1. 美联储政策语气指数 vs. 美国 1Y 预期通胀率（右移 3M）</h2>
+      </div>
+      <p class="card-desc">中性轴精准对齐（语气 0 ↔ 2.0% 通胀目标，斜率 k = 7.449）。拖动底部滑块可自由缩放任意历史周期。</p>
+      <div id="chart1" class="chart-box"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h2>2. 政策背离度（Hawkish Gap）与美股 / 美债 2Y 周期联动</h2>
+      </div>
+      <p class="card-desc">红柱为偏鹰背离（&gt; +7 为极端警报），绿柱为偏鸽背离（&lt; -7 为极端警报）；联动展示标普 500（SPX）与美债 2Y 收益率。</p>
+      <div id="chart2" class="chart-box tall"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h2>3. 极端背离后跨资产未来 1M–12M 胜率与均幅回测</h2>
+        <div class="btn-group" id="modeSwitch">
+          <button class="active" data-mode="all">全部触发月口径</button>
+          <button data-mode="indep">独立事件去重 (≥3M)</button>
+        </div>
+      </div>
+      <p class="card-desc">美股（SPX / NDX）展示上涨胜率与平均涨跌幅；美债（2Y / 10Y）展示收益率下行（债牛）胜率与平均变动（bp）。</p>
+      <div id="chart3" class="chart-box"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h2>4. 近期美联储货币政策核心讲话 NLP 打分明细</h2>
+      </div>
+      <div style="overflow-x:auto;">
+        <table id="speechTable">
+          <thead>
+            <tr>
+              <th>日期</th>
+              <th>发言人</th>
+              <th>权重</th>
+              <th>鹰派得分</th>
+              <th>鸽派得分</th>
+              <th>净语气分</th>
+              <th>讲话标题</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+
+    <footer>
+      GaoHuaTJ / investment-research · 数据来源：Federal Reserve 官网、克利夫兰联储（EXPINF1YR）、美国财政部、同花顺 iFinD
+    </footer>
+  </main>
+
+  <script>
+    const DATA = {"monthly": [{"ym": "2010-01", "count": 4, "tone": -4.49, "infl": 1.7, "infl_lag3": null, "implied": null, "gap": null, "spx": null, "ndx": null, "us2y": null, "us10y": null}, {"ym": "2010-02", "count": 1, "tone": -4.98, "infl": 1.73, "infl_lag3": null, "implied": null, "gap": null, "spx": null, "ndx": null, "us2y": null, "us10y": null}, {"ym": "2010-03", "count": 4, "tone": -3.34, "infl": 1.97, "infl_lag3": null, "implied": null, "gap": null, "spx": null, "ndx": null, "us2y": null, "us10y": null}, {"ym": "2010-04", "count": 4, "tone": -3.04, "infl": 1.59, "infl_lag3": 1.7, "implied": -2.27, "gap": -0.77, "spx": 1186.69, "ndx": 2000.63, "us2y": 1.05, "us10y": 4.15}, {"ym": "2010-05", "count": 4, "tone": -4.44, "infl": 1.56, "infl_lag3": 1.73, "implied": -2.0, "gap": -2.44, "spx": 1089.41, "ndx": 1852.39, "us2y": 0.84, "us10y": 3.75}, {"ym": "2010-06", "count": 3, "tone": -4.59, "infl": 1.35, "infl_lag3": 1.97, "implied": -0.22, "gap": -4.37, "spx": 1030.71, "ndx": 1739.14, "us2y": 0.73, "us10y": 3.53}, {"ym": "2010-07", "count": 0, "tone": -4.98, "infl": 0.96, "infl_lag3": 1.59, "implied": -3.07, "gap": -1.9, "spx": 1101.6, "ndx": 1864.0, "us2y": 0.6, "us10y": 3.3}, {"ym": "2010-08", "count": 1, "tone": -6.2, "infl": 1.34, "infl_lag3": 1.56, "implied": -3.26, "gap": -2.94, "spx": 1049.33, "ndx": 1767.43, "us2y": 0.49, "us10y": 2.95}, {"ym": "2010-09", "count": 2, "tone": -7.12, "infl": 0.91, "infl_lag3": 1.35, "implied": -4.82, "gap": -2.3, "spx": 1141.2, "ndx": 1998.04, "us2y": 0.46, "us10y": 2.91}, {"ym": "2010-10", "count": 2, "tone": -7.94, "infl": 1.37, "infl_lag3": 0.96, "implied": -7.73, "gap": -0.21, "spx": 1183.26, "ndx": 2124.45, "us2y": 0.34, "us10y": 2.79}, {"ym": "2010-11", "count": 3, "tone": -7.36, "infl": 1.4, "infl_lag3": 1.34, "implied": -4.91, "gap": -2.45, "spx": 1180.55, "ndx": 2117.33, "us2y": 0.43, "us10y": 2.99}, {"ym": "2010-12", "count": 2, "tone": -1.56, "infl": 1.49, "infl_lag3": 0.91, "implied": -8.14, "gap": 6.58, "spx": 1257.64, "ndx": 2217.86, "us2y": 0.61, "us10y": 3.57}, {"ym": "2011-01", "count": 2, "tone": -3.12, "infl": 1.79, "infl_lag3": 1.37, "implied": -4.73, "gap": 1.61, "spx": 1286.12, "ndx": 2281.91, "us2y": 0.6, "us10y": 3.66}, {"ym": "2011-02", "count": 4, "tone": -3.6, "infl": 1.95, "infl_lag3": 1.4, "implied": -4.5, "gap": 0.9, "spx": 1327.22, "ndx": 2350.99, "us2y": 0.76, "us10y": 3.82}, {"ym": "2011-03", "count": 1, "tone": -6.42, "infl": 2.11, "infl_lag3": 1.49, "implied": -3.77, "gap": -2.65, "spx": 1325.83, "ndx": 2338.99, "us2y": 0.68, "us10y": 3.67}, {"ym": "2011-04", "count": 2, "tone": -4.83, "infl": 2.08, "infl_lag3": 1.79, "implied": -1.56, "gap": -3.27, "spx": 1363.61, "ndx": 2404.08, "us2y": 0.72, "us10y": 3.72}, {"ym": "2011-05", "count": 1, "tone": 4.37, "infl": 2.29, "infl_lag3": 1.95, "implied": -0.34, "gap": 4.71, "spx": 1345.2, "ndx": 2372.54, "us2y": 0.53, "us10y": 3.42}, {"ym": "2011-06", "count": 5, "tone": -0.05, "infl": 2.12, "infl_lag3": 2.11, "implied": 0.79, "gap": -0.84, "spx": 1320.64, "ndx": 2325.07, "us2y": 0.41, "us10y": 3.25}, {"ym": "2011-07", "count": 0, "tone": 0.6, "infl": 2.43, "infl_lag3": 2.08, "implied": 0.56, "gap": 0.04, "spx": 1292.28, "ndx": 2362.81, "us2y": 0.4, "us10y": 3.27}, {"ym": "2011-08", "count": 1, "tone": -3.19, "infl": 1.51, "infl_lag3": 2.29, "implied": 2.18, "gap": -5.37, "spx": 1218.89, "ndx": 2241.01, "us2y": 0.23, "us10y": 2.51}, {"ym": "2011-09", "count": 4, "tone": 1.06, "infl": 1.01, "infl_lag3": 2.12, "implied": 0.88, "gap": 0.18, "spx": 1131.42, "ndx": 2139.18, "us2y": 0.22, "us10y": 2.13}, {"ym": "2011-10", "count": 5, "tone": -4.3, "infl": 1.47, "infl_lag3": 2.43, "implied": 3.22, "gap": -7.52, "spx": 1253.3, "ndx": 2360.08, "us2y": 0.29, "us10y": 2.32}, {"ym": "2011-11", "count": 2, "tone": -3.52, "infl": 1.51, "infl_lag3": 1.51, "implied": -3.64, "gap": 0.12, "spx": 1246.96, "ndx": 2295.2, "us2y": 0.25, "us10y": 2.17}, {"ym": "2011-12", "count": 0, "tone": -5.51, "infl": 1.71, "infl_lag3": 1.01, "implied": -7.38, "gap": 1.87, "spx": 1257.6, "ndx": 2277.83, "us2y": 0.26, "us10y": 2.12}, {"ym": "2012-01", "count": 4, "tone": -3.23, "infl": 1.47, "infl_lag3": 1.47, "implied": -3.98, "gap": 0.75, "spx": 1312.41, "ndx": 2467.95, "us2y": 0.24, "us10y": 2.1}, {"ym": "2012-02", "count": 2, "tone": -5.82, "infl": 1.5, "infl_lag3": 1.51, "implied": -3.69, "gap": -2.13, "spx": 1365.68, "ndx": 2623.1, "us2y": 0.28, "us10y": 2.09}, {"ym": "2012-03", "count": 2, "tone": -7.09, "infl": 1.36, "infl_lag3": 1.71, "implied": -2.15, "gap": -4.94, "spx": 1408.47, "ndx": 2755.27, "us2y": 0.36, "us10y": 2.31}, {"ym": "2012-04", "count": 5, "tone": -5.71, "infl": 1.69, "infl_lag3": 1.47, "implied": -3.94, "gap": -1.77, "spx": 1397.91, "ndx": 2723.68, "us2y": 0.32, "us10y": 2.18}, {"ym": "2012-05", "count": 2, "tone": -4.84, "infl": 1.59, "infl_lag3": 1.5, "implied": -3.71, "gap": -1.13, "spx": 1310.33, "ndx": 2524.87, "us2y": 0.31, "us10y": 1.91}, {"ym": "2012-06", "count": 1, "tone": -5.54, "infl": 0.79, "infl_lag3": 1.36, "implied": -4.75, "gap": -0.79, "spx": 1362.16, "ndx": 2615.72, "us2y": 0.33, "us10y": 1.7}, {"ym": "2012-07", "count": 1, "tone": -6.64, "infl": 1.3, "infl_lag3": 1.69, "implied": -2.33, "gap": -4.31, "spx": 1379.32, "ndx": 2642.53, "us2y": 0.29, "us10y": 1.6}, {"ym": "2012-08", "count": 1, "tone": -10.68, "infl": 1.37, "infl_lag3": 1.59, "implied": -3.05, "gap": -7.63, "spx": 1406.58, "ndx": 2772.24, "us2y": 0.28, "us10y": 1.77}, {"ym": "2012-09", "count": 0, "tone": -10.53, "infl": 1.93, "infl_lag3": 0.79, "implied": -9.02, "gap": -1.51, "spx": 1440.67, "ndx": 2799.19, "us2y": 0.27, "us10y": 1.82}, {"ym": "2012-10", "count": 4, "tone": -5.23, "infl": 1.61, "infl_lag3": 1.3, "implied": -5.24, "gap": 0.01, "spx": 1412.16, "ndx": 2647.92, "us2y": 0.3, "us10y": 1.83}, {"ym": "2012-11", "count": 4, "tone": -7.01, "infl": 1.66, "infl_lag3": 1.37, "implied": -4.69, "gap": -2.32, "spx": 1416.18, "ndx": 2677.88, "us2y": 0.29, "us10y": 1.73}, {"ym": "2012-12", "count": 0, "tone": -7.09, "infl": 2.1, "infl_lag3": 1.93, "implied": -0.51, "gap": -6.58, "spx": 1426.19, "ndx": 2660.93, "us2y": 0.28, "us10y": 1.8}, {"ym": "2013-01", "count": 0, "tone": -9.23, "infl": 1.32, "infl_lag3": 1.61, "implied": -2.88, "gap": -6.35, "spx": 1498.11, "ndx": 2731.53, "us2y": 0.28, "us10y": 2.01}, {"ym": "2013-02", "count": 5, "tone": -7.05, "infl": 1.36, "infl_lag3": 1.66, "implied": -2.51, "gap": -4.54, "spx": 1514.68, "ndx": 2738.58, "us2y": 0.28, "us10y": 2.09}, {"ym": "2013-03", "count": 5, "tone": -7.14, "infl": 1.0, "infl_lag3": 2.1, "implied": 0.77, "gap": -7.91, "spx": 1569.19, "ndx": 2818.69, "us2y": 0.27, "us10y": 2.07}, {"ym": "2013-04", "count": 4, "tone": -7.31, "infl": 1.46, "infl_lag3": 1.32, "implied": -5.1, "gap": -2.21, "spx": 1597.57, "ndx": 2887.44, "us2y": 0.25, "us10y": 1.84}, {"ym": "2013-05", "count": 2, "tone": -6.7, "infl": 1.18, "infl_lag3": 1.36, "implied": -4.76, "gap": -1.94, "spx": 1630.74, "ndx": 2981.76, "us2y": 0.27, "us10y": 2.02}, {"ym": "2013-06", "count": 2, "tone": -8.12, "infl": 1.35, "infl_lag3": 1.0, "implied": -7.41, "gap": -0.71, "spx": 1606.28, "ndx": 2909.6, "us2y": 0.36, "us10y": 2.43}, {"ym": "2013-07", "count": 2, "tone": -8.56, "infl": 1.0, "infl_lag3": 1.46, "implied": -4.05, "gap": -4.51, "spx": 1685.73, "ndx": 3090.19, "us2y": 0.37, "us10y": 2.74}, {"ym": "2013-08", "count": 0, "tone": -9.55, "infl": 1.8, "infl_lag3": 1.18, "implied": -6.12, "gap": -3.43, "spx": 1632.97, "ndx": 3073.81, "us2y": 0.38, "us10y": 2.91}, {"ym": "2013-09", "count": 1, "tone": -7.73, "infl": 2.2, "infl_lag3": 1.35, "implied": -4.82, "gap": -2.91, "spx": 1681.55, "ndx": 3218.2, "us2y": 0.43, "us10y": 2.98}, {"ym": "2013-10", "count": 3, "tone": -4.17, "infl": 1.56, "infl_lag3": 1.0, "implied": -7.43, "gap": 3.26, "spx": 1756.54, "ndx": 3377.73, "us2y": 0.35, "us10y": 2.78}, {"ym": "2013-11", "count": 2, "tone": -5.48, "infl": 1.45, "infl_lag3": 1.8, "implied": -1.51, "gap": -3.97, "spx": 1805.81, "ndx": 3487.82, "us2y": 0.3, "us10y": 2.9}, {"ym": "2013-12", "count": 1, "tone": -5.1, "infl": 1.92, "infl_lag3": 2.2, "implied": 1.51, "gap": -6.61, "spx": 1848.36, "ndx": 3592.0, "us2y": 0.35, "us10y": 3.09}, {"ym": "2014-01", "count": 1, "tone": -7.61, "infl": 1.64, "infl_lag3": 1.56, "implied": -3.31, "gap": -4.3, "spx": 1782.59, "ndx": 3521.92, "us2y": 0.41, "us10y": 3.03}, {"ym": "2014-02", "count": 1, "tone": -7.87, "infl": 1.59, "infl_lag3": 1.45, "implied": -4.09, "gap": -3.78, "spx": 1859.45, "ndx": 3696.1, "us2y": 0.35, "us10y": 2.87}, {"ym": "2014-03", "count": 2, "tone": -7.87, "infl": 1.22, "infl_lag3": 1.92, "implied": -0.57, "gap": -7.3, "spx": 1872.34, "ndx": 3595.74, "us2y": 0.43, "us10y": 2.86}, {"ym": "2014-04", "count": 2, "tone": -5.62, "infl": 1.65, "infl_lag3": 1.64, "implied": -2.7, "gap": -2.92, "spx": 1883.95, "ndx": 3582.02, "us2y": 0.45, "us10y": 2.83}, {"ym": "2014-05", "count": 1, "tone": -5.92, "infl": 1.77, "infl_lag3": 1.59, "implied": -3.09, "gap": -2.83, "spx": 1923.57, "ndx": 3736.82, "us2y": 0.41, "us10y": 2.66}, {"ym": "2014-06", "count": 1, "tone": -7.25, "infl": 1.53, "infl_lag3": 1.22, "implied": -5.81, "gap": -1.44, "spx": 1960.23, "ndx": 3849.48, "us2y": 0.48, "us10y": 2.71}, {"ym": "2014-07", "count": 1, "tone": -8.47, "infl": 1.86, "infl_lag3": 1.65, "implied": -2.58, "gap": -5.89, "spx": 1930.67, "ndx": 3892.5, "us2y": 0.54, "us10y": 2.65}, {"ym": "2014-08", "count": 2, "tone": -6.14, "infl": 1.81, "infl_lag3": 1.77, "implied": -1.73, "gap": -4.41, "spx": 2003.37, "ndx": 4082.56, "us2y": 0.54, "us10y": 2.52}, {"ym": "2014-09", "count": 1, "tone": -6.34, "infl": 2.12, "infl_lag3": 1.53, "implied": -3.53, "gap": -2.81, "spx": 1972.29, "ndx": 4049.45, "us2y": 0.62, "us10y": 2.64}, {"ym": "2014-10", "count": 1, "tone": -6.07, "infl": 1.6, "infl_lag3": 1.86, "implied": -1.05, "gap": -5.02, "spx": 2018.05, "ndx": 4158.21, "us2y": 0.5, "us10y": 2.41}, {"ym": "2014-11", "count": 3, "tone": -4.81, "infl": 1.32, "infl_lag3": 1.81, "implied": -1.44, "gap": -3.37, "spx": 2067.56, "ndx": 4337.79, "us2y": 0.57, "us10y": 2.44}, {"ym": "2014-12", "count": 1, "tone": -3.81, "infl": 2.19, "infl_lag3": 2.12, "implied": 0.86, "gap": -4.67, "spx": 2058.9, "ndx": 4236.28, "us2y": 0.68, "us10y": 2.3}, {"ym": "2015-01", "count": 0, "tone": -3.42, "infl": 0.92, "infl_lag3": 1.6, "implied": -2.96, "gap": -0.46, "spx": 1994.99, "ndx": 4148.43, "us2y": 0.59, "us10y": 1.98}, {"ym": "2015-02", "count": 3, "tone": -4.81, "infl": 0.38, "infl_lag3": 1.32, "implied": -5.06, "gap": 0.25, "spx": 2104.5, "ndx": 4440.67, "us2y": 0.66, "us10y": 2.08}, {"ym": "2015-03", "count": 2, "tone": -3.58, "infl": 0.8, "infl_lag3": 2.19, "implied": 1.39, "gap": -4.97, "spx": 2067.89, "ndx": 4333.69, "us2y": 0.68, "us10y": 2.13}, {"ym": "2015-04", "count": 2, "tone": -1.98, "infl": 1.59, "infl_lag3": 0.92, "implied": -8.07, "gap": 6.09, "spx": 2085.51, "ndx": 4414.25, "us2y": 0.57, "us10y": 2.02}, {"ym": "2015-05", "count": 3, "tone": -0.17, "infl": 1.7, "infl_lag3": 0.38, "implied": -12.04, "gap": 11.87, "spx": 2107.39, "ndx": 4508.25, "us2y": 0.64, "us10y": 2.3}, {"ym": "2015-06", "count": 3, "tone": -1.25, "infl": 1.78, "infl_lag3": 0.8, "implied": -8.95, "gap": 7.7, "spx": 2063.11, "ndx": 4396.76, "us2y": 0.69, "us10y": 2.45}, {"ym": "2015-07", "count": 1, "tone": -2.94, "infl": 1.8, "infl_lag3": 1.59, "implied": -3.05, "gap": 0.11, "spx": 2103.84, "ndx": 4588.91, "us2y": 0.67, "us10y": 2.39}, {"ym": "2015-08", "count": 1, "tone": -3.87, "infl": 1.72, "infl_lag3": 1.7, "implied": -2.21, "gap": -1.66, "spx": 1972.18, "ndx": 4274.58, "us2y": 0.72, "us10y": 2.24}, {"ym": "2015-09", "count": 1, "tone": -4.87, "infl": 1.93, "infl_lag3": 1.78, "implied": -1.68, "gap": -3.19, "spx": 1920.03, "ndx": 4181.06, "us2y": 0.74, "us10y": 2.27}, {"ym": "2015-10", "count": 3, "tone": -1.24, "infl": 1.31, "infl_lag3": 1.8, "implied": -1.48, "gap": 0.24, "spx": 2079.36, "ndx": 4648.83, "us2y": 0.66, "us10y": 2.16}, {"ym": "2015-11", "count": 5, "tone": -3.7, "infl": 1.31, "infl_lag3": 1.72, "implied": -2.05, "gap": -1.65, "spx": 2080.41, "ndx": 4664.51, "us2y": 0.91, "us10y": 2.37}, {"ym": "2015-12", "count": 2, "tone": -3.44, "infl": 1.47, "infl_lag3": 1.93, "implied": -0.53, "gap": -2.91, "spx": 2043.94, "ndx": 4593.27, "us2y": 1.03, "us10y": 2.34}, {"ym": "2016-01", "count": 1, "tone": -4.44, "infl": 1.48, "infl_lag3": 1.31, "implied": -5.12, "gap": 0.69, "spx": 1940.24, "ndx": 4279.17, "us2y": 0.94, "us10y": 2.18}, {"ym": "2016-02", "count": 4, "tone": -5.7, "infl": 1.12, "infl_lag3": 1.31, "implied": -5.16, "gap": -0.54, "spx": 1932.23, "ndx": 4201.12, "us2y": 0.76, "us10y": 1.88}, {"ym": "2016-03", "count": 3, "tone": -7.1, "infl": 0.78, "infl_lag3": 1.47, "implied": -3.96, "gap": -3.14, "spx": 2059.74, "ndx": 4483.66, "us2y": 0.87, "us10y": 1.98}, {"ym": "2016-04", "count": 0, "tone": -7.35, "infl": 1.69, "infl_lag3": 1.48, "implied": -3.91, "gap": -3.44, "spx": 2065.3, "ndx": 4341.3, "us2y": 0.76, "us10y": 1.88}, {"ym": "2016-05", "count": 2, "tone": -8.99, "infl": 1.66, "infl_lag3": 1.12, "implied": -6.59, "gap": -2.4, "spx": 2096.95, "ndx": 4523.89, "us2y": 0.8, "us10y": 1.88}, {"ym": "2016-06", "count": 3, "tone": -6.29, "infl": 1.28, "infl_lag3": 0.78, "implied": -9.07, "gap": 2.78, "spx": 2098.86, "ndx": 4417.7, "us2y": 0.72, "us10y": 1.7}, {"ym": "2016-07", "count": 0, "tone": -6.21, "infl": 1.65, "infl_lag3": 1.69, "implied": -2.31, "gap": -3.9, "spx": 2173.6, "ndx": 4730.23, "us2y": 0.67, "us10y": 1.55}, {"ym": "2016-08", "count": 2, "tone": -4.53, "infl": 1.59, "infl_lag3": 1.66, "implied": -2.53, "gap": -2.0, "spx": 2170.95, "ndx": 4771.05, "us2y": 0.74, "us10y": 1.6}, {"ym": "2016-09", "count": 3, "tone": -4.28, "infl": 2.06, "infl_lag3": 1.28, "implied": -5.35, "gap": 1.07, "spx": 2168.27, "ndx": 4875.7, "us2y": 0.78, "us10y": 1.68}, {"ym": "2016-10", "count": 4, "tone": -6.1, "infl": 1.74, "infl_lag3": 1.65, "implied": -2.62, "gap": -3.48, "spx": 2126.15, "ndx": 4801.27, "us2y": 0.86, "us10y": 1.81}, {"ym": "2016-11", "count": 5, "tone": -3.83, "infl": 1.9, "infl_lag3": 1.59, "implied": -3.05, "gap": -0.78, "spx": 2198.81, "ndx": 4810.81, "us2y": 1.0, "us10y": 2.22}, {"ym": "2016-12", "count": 0, "tone": -3.67, "infl": 2.29, "infl_lag3": 2.06, "implied": 0.48, "gap": -4.15, "spx": 2238.83, "ndx": 4863.62, "us2y": 1.21, "us10y": 2.59}, {"ym": "2017-01", "count": 4, "tone": -2.75, "infl": 2.1, "infl_lag3": 1.74, "implied": -1.91, "gap": -0.84, "spx": 2278.87, "ndx": 5116.77, "us2y": 1.21, "us10y": 2.51}, {"ym": "2017-02", "count": 2, "tone": -5.6, "infl": 1.94, "infl_lag3": 1.9, "implied": -0.73, "gap": -4.87, "spx": 2363.64, "ndx": 5330.31, "us2y": 1.21, "us10y": 2.5}, {"ym": "2017-03", "count": 5, "tone": -4.76, "infl": 1.5, "infl_lag3": 2.29, "implied": 2.17, "gap": -6.93, "spx": 2362.72, "ndx": 5436.23, "us2y": 1.33, "us10y": 2.55}, {"ym": "2017-04", "count": 2, "tone": -1.27, "infl": 1.72, "infl_lag3": 2.1, "implied": 0.77, "gap": -2.04, "spx": 2384.2, "ndx": 5583.53, "us2y": 1.25, "us10y": 2.35}, {"ym": "2017-05", "count": 3, "tone": -0.32, "infl": 1.56, "infl_lag3": 1.94, "implied": -0.43, "gap": 0.11, "spx": 2411.8, "ndx": 5788.8, "us2y": 1.31, "us10y": 2.37}, {"ym": "2017-06", "count": 2, "tone": 1.44, "infl": 0.96, "infl_lag3": 1.5, "implied": -3.7, "gap": 5.14, "spx": 2423.41, "ndx": 5646.92, "us2y": 1.35, "us10y": 2.23}, {"ym": "2017-07", "count": 3, "tone": 2.72, "infl": 1.71, "infl_lag3": 1.72, "implied": -2.1, "gap": 4.82, "spx": 2470.3, "ndx": 5880.33, "us2y": 1.38, "us10y": 2.37}, {"ym": "2017-08", "count": 0, "tone": 4.47, "infl": 1.65, "infl_lag3": 1.56, "implied": -3.24, "gap": 7.71, "spx": 2471.65, "ndx": 5988.6, "us2y": 1.34, "us10y": 2.26}, {"ym": "2017-09", "count": 4, "tone": -1.05, "infl": 2.06, "infl_lag3": 0.96, "implied": -7.76, "gap": 6.71, "spx": 2519.36, "ndx": 5979.3, "us2y": 1.38, "us10y": 2.24}, {"ym": "2017-10", "count": 4, "tone": 0.06, "infl": 1.95, "infl_lag3": 1.71, "implied": -2.14, "gap": 2.2, "spx": 2575.26, "ndx": 6248.56, "us2y": 1.54, "us10y": 2.38}, {"ym": "2017-11", "count": 0, "tone": 0.17, "infl": 2.07, "infl_lag3": 1.65, "implied": -2.59, "gap": 2.76, "spx": 2647.58, "ndx": 6365.56, "us2y": 1.69, "us10y": 2.38}, {"ym": "2017-12", "count": 0, "tone": 3.17, "infl": 2.82, "infl_lag3": 2.06, "implied": 0.43, "gap": 2.74, "spx": 2673.61, "ndx": 6396.42, "us2y": 1.85, "us10y": 2.43}, {"ym": "2018-01", "count": 0, "tone": 3.17, "infl": 1.9, "infl_lag3": 1.95, "implied": -0.35, "gap": 3.52, "spx": 2823.81, "ndx": 6949.99, "us2y": 2.02, "us10y": 2.6}, {"ym": "2018-02", "count": 2, "tone": -2.33, "infl": 2.14, "infl_lag3": 2.07, "implied": 0.52, "gap": -2.85, "spx": 2713.83, "ndx": 6854.42, "us2y": 2.2, "us10y": 2.9}, {"ym": "2018-03", "count": 1, "tone": -0.96, "infl": 1.69, "infl_lag3": 2.82, "implied": 6.14, "gap": -7.1, "spx": 2640.87, "ndx": 6581.13, "us2y": 2.29, "us10y": 2.88}, {"ym": "2018-04", "count": 1, "tone": -0.7, "infl": 1.85, "infl_lag3": 1.9, "implied": -0.71, "gap": 0.01, "spx": 2648.05, "ndx": 6605.57, "us2y": 2.4, "us10y": 2.89}, {"ym": "2018-05", "count": 3, "tone": 0.8, "infl": 1.97, "infl_lag3": 2.14, "implied": 1.03, "gap": -0.23, "spx": 2705.27, "ndx": 6967.73, "us2y": 2.53, "us10y": 3.01}, {"ym": "2018-06", "count": 1, "tone": 0.75, "infl": 1.59, "infl_lag3": 1.69, "implied": -2.32, "gap": 3.07, "spx": 2718.37, "ndx": 7040.8, "us2y": 2.54, "us10y": 2.94}, {"ym": "2018-07", "count": 0, "tone": 0.97, "infl": 2.12, "infl_lag3": 1.85, "implied": -1.14, "gap": 2.11, "spx": 2816.29, "ndx": 7231.98, "us2y": 2.61, "us10y": 2.91}, {"ym": "2018-08", "count": 1, "tone": 4.75, "infl": 2.13, "infl_lag3": 1.97, "implied": -0.24, "gap": 4.99, "spx": 2901.52, "ndx": 7654.55, "us2y": 2.64, "us10y": 2.91}, {"ym": "2018-09", "count": 2, "tone": 1.51, "infl": 2.41, "infl_lag3": 1.59, "implied": -3.05, "gap": 4.56, "spx": 2913.98, "ndx": 7627.65, "us2y": 2.77, "us10y": 3.02}, {"ym": "2018-10", "count": 3, "tone": 7.08, "infl": 2.21, "infl_lag3": 2.12, "implied": 0.92, "gap": 6.16, "spx": 2711.74, "ndx": 6967.1, "us2y": 2.86, "us10y": 3.18}, {"ym": "2018-11", "count": 2, "tone": 8.67, "infl": 2.17, "infl_lag3": 2.13, "implied": 0.96, "gap": 7.71, "spx": 2760.17, "ndx": 6949.01, "us2y": 2.86, "us10y": 3.14}, {"ym": "2018-12", "count": 2, "tone": 9.23, "infl": 1.98, "infl_lag3": 2.41, "implied": 3.05, "gap": 6.18, "spx": 2506.85, "ndx": 6329.97, "us2y": 2.69, "us10y": 2.85}, {"ym": "2019-01", "count": 1, "tone": 10.26, "infl": 1.8, "infl_lag3": 2.21, "implied": 1.58, "gap": 8.68, "spx": 2704.1, "ndx": 6906.84, "us2y": 2.55, "us10y": 2.73}, {"ym": "2019-02", "count": 4, "tone": 3.95, "infl": 1.79, "infl_lag3": 2.17, "implied": 1.24, "gap": 2.71, "spx": 2784.49, "ndx": 7097.53, "us2y": 2.51, "us10y": 2.7}, {"ym": "2019-03", "count": 4, "tone": 0.23, "infl": 1.38, "infl_lag3": 1.98, "implied": -0.14, "gap": 0.37, "spx": 2834.4, "ndx": 7378.77, "us2y": 2.42, "us10y": 2.6}, {"ym": "2019-04", "count": 2, "tone": -0.52, "infl": 2.04, "infl_lag3": 1.8, "implied": -1.46, "gap": 0.94, "spx": 2945.83, "ndx": 7781.46, "us2y": 2.34, "us10y": 2.55}, {"ym": "2019-05", "count": 9, "tone": -1.65, "infl": 2.19, "infl_lag3": 1.79, "implied": -1.57, "gap": -0.08, "spx": 2752.06, "ndx": 7127.96, "us2y": 2.21, "us10y": 2.42}, {"ym": "2019-06", "count": 3, "tone": -3.77, "infl": 1.61, "infl_lag3": 1.38, "implied": -4.65, "gap": 0.88, "spx": 2941.76, "ndx": 7671.08, "us2y": 1.83, "us10y": 2.09}, {"ym": "2019-07", "count": 3, "tone": -4.9, "infl": 1.75, "infl_lag3": 2.04, "implied": 0.28, "gap": -5.18, "spx": 2980.38, "ndx": 7848.78, "us2y": 1.85, "us10y": 2.06}, {"ym": "2019-08", "count": 1, "tone": -7.28, "infl": 1.71, "infl_lag3": 2.19, "implied": 1.38, "gap": -8.66, "spx": 2926.46, "ndx": 7691.0, "us2y": 1.58, "us10y": 1.61}, {"ym": "2019-09", "count": 3, "tone": -3.32, "infl": 1.64, "infl_lag3": 1.61, "implied": -2.91, "gap": -0.41, "spx": 2976.74, "ndx": 7749.45, "us2y": 1.67, "us10y": 1.69}, {"ym": "2019-10", "count": 6, "tone": 3.94, "infl": 1.72, "infl_lag3": 1.75, "implied": -1.88, "gap": 5.82, "spx": 3037.56, "ndx": 8083.83, "us2y": 1.57, "us10y": 1.7}, {"ym": "2019-11", "count": 6, "tone": 0.32, "infl": 1.7, "infl_lag3": 1.71, "implied": -2.13, "gap": 2.45, "spx": 3140.98, "ndx": 8403.68, "us2y": 1.62, "us10y": 1.81}, {"ym": "2019-12", "count": 0, "tone": 0.2, "infl": 1.7, "infl_lag3": 1.64, "implied": -2.65, "gap": 2.85, "spx": 3230.78, "ndx": 8733.07, "us2y": 1.63, "us10y": 1.86}, {"ym": "2020-01", "count": 2, "tone": -4.79, "infl": 1.8, "infl_lag3": 1.72, "implied": -2.05, "gap": -2.74, "spx": 3225.52, "ndx": 8991.51, "us2y": 1.52, "us10y": 1.75}, {"ym": "2020-02", "count": 3, "tone": -4.91, "infl": 1.65, "infl_lag3": 1.7, "implied": -2.25, "gap": -2.66, "spx": 2954.22, "ndx": 8461.83, "us2y": 1.34, "us10y": 1.49}, {"ym": "2020-03", "count": 0, "tone": -4.92, "infl": 0.99, "infl_lag3": 1.7, "implied": -2.21, "gap": -2.71, "spx": 2584.59, "ndx": 7813.5, "us2y": 0.46, "us10y": 0.87}, {"ym": "2020-04", "count": 0, "tone": -5.06, "infl": -0.05, "infl_lag3": 1.8, "implied": -1.51, "gap": -3.55, "spx": 2912.43, "ndx": 9000.51, "us2y": 0.21, "us10y": 0.64}, {"ym": "2020-05", "count": 2, "tone": 3.48, "infl": -0.22, "infl_lag3": 1.65, "implied": -2.64, "gap": 6.12, "spx": 3044.31, "ndx": 9555.53, "us2y": 0.16, "us10y": 0.65}, {"ym": "2020-06", "count": 1, "tone": -1.1, "infl": 0.51, "infl_lag3": 0.99, "implied": -7.55, "gap": 6.45, "spx": 3100.29, "ndx": 10156.85, "us2y": 0.18, "us10y": 0.7}, {"ym": "2020-07", "count": 1, "tone": -4.41, "infl": 1.57, "infl_lag3": -0.05, "implied": -15.27, "gap": 10.86, "spx": 3271.12, "ndx": 10905.88, "us2y": 0.14, "us10y": 0.6}, {"ym": "2020-08", "count": 2, "tone": -6.64, "infl": 1.68, "infl_lag3": -0.22, "implied": -16.53, "gap": 9.89, "spx": 3500.31, "ndx": 12110.7, "us2y": 0.13, "us10y": 0.63}, {"ym": "2020-09", "count": 2, "tone": -4.44, "infl": 1.58, "infl_lag3": 0.51, "implied": -11.08, "gap": 6.64, "spx": 3363.0, "ndx": 11418.06, "us2y": 0.12, "us10y": 0.66}, {"ym": "2020-10", "count": 5, "tone": -6.38, "infl": 1.4, "infl_lag3": 1.57, "implied": -3.19, "gap": -3.19, "spx": 3269.96, "ndx": 11052.95, "us2y": 0.14, "us10y": 0.77}, {"ym": "2020-11", "count": 2, "tone": -6.07, "infl": 1.42, "infl_lag3": 1.68, "implied": -2.41, "gap": -3.66, "spx": 3621.63, "ndx": 12268.32, "us2y": 0.15, "us10y": 0.87}, {"ym": "2020-12", "count": 1, "tone": -6.38, "infl": 1.65, "infl_lag3": 1.58, "implied": -3.11, "gap": -3.27, "spx": 3756.07, "ndx": 12888.28, "us2y": 0.12, "us10y": 0.94}, {"ym": "2021-01", "count": 3, "tone": -4.08, "infl": 1.45, "infl_lag3": 1.4, "implied": -4.49, "gap": 0.41, "spx": 3714.24, "ndx": 12925.38, "us2y": 0.12, "us10y": 1.09}, {"ym": "2021-02", "count": 3, "tone": -5.88, "infl": 1.68, "infl_lag3": 1.42, "implied": -4.32, "gap": -1.56, "spx": 3811.15, "ndx": 12909.44, "us2y": 0.11, "us10y": 1.29}, {"ym": "2021-03", "count": 5, "tone": -5.11, "infl": 1.51, "infl_lag3": 1.65, "implied": -2.61, "gap": -2.5, "spx": 3972.89, "ndx": 13091.44, "us2y": 0.15, "us10y": 1.67}, {"ym": "2021-04", "count": 1, "tone": -4.55, "infl": 1.75, "infl_lag3": 1.45, "implied": -4.13, "gap": -0.42, "spx": 4181.17, "ndx": 13860.76, "us2y": 0.16, "us10y": 1.69}, {"ym": "2021-05", "count": 6, "tone": -5.04, "infl": 1.87, "infl_lag3": 1.68, "implied": -2.42, "gap": -2.62, "spx": 4204.11, "ndx": 13686.51, "us2y": 0.15, "us10y": 1.69}, {"ym": "2021-06", "count": 2, "tone": -5.24, "infl": 2.06, "infl_lag3": 1.51, "implied": -3.62, "gap": -1.62, "spx": 4297.5, "ndx": 14554.8, "us2y": 0.19, "us10y": 1.55}, {"ym": "2021-07", "count": 1, "tone": -3.85, "infl": 2.07, "infl_lag3": 1.75, "implied": -1.83, "gap": -2.02, "spx": 4395.26, "ndx": 14959.9, "us2y": 0.21, "us10y": 1.31}, {"ym": "2021-08", "count": 3, "tone": -1.33, "infl": 2.46, "infl_lag3": 1.87, "implied": -0.98, "gap": -0.35, "spx": 4522.68, "ndx": 15582.51, "us2y": 0.21, "us10y": 1.25}, {"ym": "2021-09", "count": 1, "tone": -0.66, "infl": 2.68, "infl_lag3": 2.06, "implied": 0.41, "gap": -1.07, "spx": 4307.54, "ndx": 14689.62, "us2y": 0.24, "us10y": 1.34}, {"ym": "2021-10", "count": 5, "tone": -1.55, "infl": 1.85, "infl_lag3": 2.07, "implied": 0.54, "gap": -2.09, "spx": 4605.38, "ndx": 15850.47, "us2y": 0.39, "us10y": 1.54}, {"ym": "2021-11", "count": 5, "tone": -1.49, "infl": 2.48, "infl_lag3": 2.46, "implied": 3.44, "gap": -4.93, "spx": 4567.0, "ndx": 16135.92, "us2y": 0.51, "us10y": 1.46}, {"ym": "2021-12", "count": 1, "tone": -0.62, "infl": 2.62, "infl_lag3": 2.68, "implied": 5.1, "gap": -5.72, "spx": 4766.18, "ndx": 16320.08, "us2y": 0.68, "us10y": 1.35}, {"ym": "2022-01", "count": 0, "tone": -0.12, "infl": 2.24, "infl_lag3": 1.85, "implied": -1.08, "gap": 0.96, "spx": 4515.55, "ndx": 14930.05, "us2y": 0.96, "us10y": 1.71}, {"ym": "2022-02", "count": 2, "tone": 18.78, "infl": 2.63, "infl_lag3": 2.48, "implied": 3.57, "gap": 15.21, "spx": 4373.94, "ndx": 14237.81, "us2y": 1.43, "us10y": 1.87}, {"ym": "2022-03", "count": 2, "tone": 13.25, "infl": 3.06, "infl_lag3": 2.62, "implied": 4.62, "gap": 8.63, "spx": 4530.41, "ndx": 14838.49, "us2y": 1.9, "us10y": 2.0}, {"ym": "2022-04", "count": 1, "tone": 10.75, "infl": 3.39, "infl_lag3": 2.24, "implied": 1.8, "gap": 8.95, "spx": 4131.93, "ndx": 12854.8, "us2y": 2.52, "us10y": 2.64}, {"ym": "2022-05", "count": 3, "tone": 10.59, "infl": 3.63, "infl_lag3": 2.63, "implied": 4.67, "gap": 5.92, "spx": 4132.15, "ndx": 12642.1, "us2y": 2.58, "us10y": 2.77}, {"ym": "2022-06", "count": 2, "tone": 12.64, "infl": 4.23, "infl_lag3": 3.06, "implied": 7.88, "gap": 4.76, "spx": 3785.38, "ndx": 11503.72, "us2y": 2.98, "us10y": 2.97}, {"ym": "2022-07", "count": 1, "tone": 14.97, "infl": 3.31, "infl_lag3": 3.39, "implied": 10.38, "gap": 4.59, "spx": 4130.29, "ndx": 12947.97, "us2y": 3.02, "us10y": 2.66}, {"ym": "2022-08", "count": 3, "tone": 17.31, "infl": 3.38, "infl_lag3": 3.63, "implied": 12.18, "gap": 5.13, "spx": 3955.0, "ndx": 12272.03, "us2y": 3.23, "us10y": 2.67}, {"ym": "2022-09", "count": 4, "tone": 18.07, "infl": 4.18, "infl_lag3": 4.23, "implied": 16.59, "gap": 1.48, "spx": 3585.62, "ndx": 10971.22, "us2y": 3.89, "us10y": 3.33}, {"ym": "2022-10", "count": 5, "tone": 16.79, "infl": 2.88, "infl_lag3": 3.31, "implied": 9.75, "gap": 7.04, "spx": 3871.98, "ndx": 11405.57, "us2y": 4.43, "us10y": 3.82}, {"ym": "2022-11", "count": 5, "tone": 14.85, "infl": 3.24, "infl_lag3": 3.38, "implied": 10.26, "gap": 4.59, "spx": 4080.11, "ndx": 12030.06, "us2y": 4.51, "us10y": 3.77}, {"ym": "2022-12", "count": 0, "tone": 13.98, "infl": 2.87, "infl_lag3": 4.18, "implied": 16.23, "gap": -2.25, "spx": 3839.5, "ndx": 10939.76, "us2y": 4.27, "us10y": 3.46}, {"ym": "2023-01", "count": 5, "tone": 14.45, "infl": 2.68, "infl_lag3": 2.88, "implied": 6.57, "gap": 7.88, "spx": 4076.6, "ndx": 12101.93, "us2y": 4.2, "us10y": 3.39}, {"ym": "2023-02", "count": 4, "tone": 12.82, "infl": 2.61, "infl_lag3": 3.24, "implied": 9.23, "gap": 3.59, "spx": 3970.15, "ndx": 12042.12, "us2y": 4.51, "us10y": 3.61}, {"ym": "2023-03", "count": 5, "tone": 10.09, "infl": 2.07, "infl_lag3": 2.87, "implied": 6.47, "gap": 3.62, "spx": 4109.31, "ndx": 13181.35, "us2y": 4.33, "us10y": 3.52}, {"ym": "2023-04", "count": 2, "tone": 8.4, "infl": 2.65, "infl_lag3": 2.68, "implied": 5.06, "gap": 3.34, "spx": 4169.48, "ndx": 13245.99, "us2y": 4.04, "us10y": 3.31}, {"ym": "2023-05", "count": 6, "tone": 9.61, "infl": 2.65, "infl_lag3": 2.61, "implied": 4.57, "gap": 5.04, "spx": 4179.83, "ndx": 14254.09, "us2y": 4.14, "us10y": 3.45}, {"ym": "2023-06", "count": 3, "tone": 13.48, "infl": 1.37, "infl_lag3": 2.07, "implied": 0.55, "gap": 12.93, "spx": 4450.38, "ndx": 15179.21, "us2y": 4.62, "us10y": 3.61}, {"ym": "2023-07", "count": 2, "tone": 12.29, "infl": 2.47, "infl_lag3": 2.65, "implied": 4.85, "gap": 7.44, "spx": 4588.96, "ndx": 15757.0, "us2y": 4.81, "us10y": 3.74}, {"ym": "2023-08", "count": 4, "tone": 14.17, "infl": 2.61, "infl_lag3": 2.65, "implied": 4.87, "gap": 9.3, "spx": 4507.66, "ndx": 15501.07, "us2y": 4.88, "us10y": 4.06}, {"ym": "2023-09", "count": 1, "tone": 14.71, "infl": 2.81, "infl_lag3": 1.37, "implied": -4.72, "gap": 19.43, "spx": 4288.05, "ndx": 14715.24, "us2y": 5.0, "us10y": 4.28}, {"ym": "2023-10", "count": 11, "tone": 14.37, "infl": 2.77, "infl_lag3": 2.47, "implied": 3.53, "gap": 10.84, "spx": 4193.8, "ndx": 14409.78, "us2y": 5.06, "us10y": 4.78}, {"ym": "2023-11", "count": 7, "tone": 12.45, "infl": 2.79, "infl_lag3": 2.61, "implied": 4.52, "gap": 7.93, "spx": 4567.8, "ndx": 15947.87, "us2y": 4.85, "us10y": 4.47}, {"ym": "2023-12", "count": 0, "tone": 12.0, "infl": 3.09, "infl_lag3": 2.81, "implied": 6.05, "gap": 5.95, "spx": 4769.83, "ndx": 16825.93, "us2y": 4.43, "us10y": 3.94}, {"ym": "2024-01", "count": 2, "tone": 11.65, "infl": 2.42, "infl_lag3": 2.77, "implied": 5.73, "gap": 5.92, "spx": 4845.65, "ndx": 17137.24, "us2y": 4.29, "us10y": 3.97}, {"ym": "2024-02", "count": 6, "tone": 1.52, "infl": 2.43, "infl_lag3": 2.79, "implied": 5.89, "gap": -4.37, "spx": 5096.27, "ndx": 18043.85, "us2y": 4.52, "us10y": 4.14}, {"ym": "2024-03", "count": 3, "tone": 2.54, "infl": 2.08, "infl_lag3": 3.09, "implied": 8.13, "gap": -5.59, "spx": 5254.35, "ndx": 18254.69, "us2y": 4.58, "us10y": 4.11}, {"ym": "2024-04", "count": 4, "tone": 0.24, "infl": 2.7, "infl_lag3": 2.42, "implied": 3.12, "gap": -2.88, "spx": 5035.69, "ndx": 17440.69, "us2y": 4.87, "us10y": 4.46}, {"ym": "2024-05", "count": 4, "tone": 2.49, "infl": 2.94, "infl_lag3": 2.43, "implied": 3.19, "gap": -0.7, "spx": 5277.51, "ndx": 18536.65, "us2y": 4.83, "us10y": 4.4}, {"ym": "2024-06", "count": 6, "tone": 4.2, "infl": 2.73, "infl_lag3": 2.08, "implied": 0.61, "gap": 3.59, "spx": 5460.48, "ndx": 19682.87, "us2y": 4.71, "us10y": 4.22}, {"ym": "2024-07", "count": 3, "tone": 3.93, "infl": 2.56, "infl_lag3": 2.7, "implied": 5.25, "gap": -1.32, "spx": 5522.3, "ndx": 19362.43, "us2y": 4.48, "us10y": 4.18}, {"ym": "2024-08", "count": 3, "tone": 5.35, "infl": 2.35, "infl_lag3": 2.94, "implied": 6.97, "gap": -1.62, "spx": 5648.4, "ndx": 19574.64, "us2y": 3.96, "us10y": 3.79}, {"ym": "2024-09", "count": 5, "tone": 4.96, "infl": 2.24, "infl_lag3": 2.73, "implied": 5.41, "gap": -0.45, "spx": 5762.48, "ndx": 20060.69, "us2y": 3.62, "us10y": 3.66}, {"ym": "2024-10", "count": 5, "tone": 2.63, "infl": 2.26, "infl_lag3": 2.56, "implied": 4.14, "gap": -1.51, "spx": 5705.45, "ndx": 19890.42, "us2y": 3.97, "us10y": 4.05}, {"ym": "2024-11", "count": 4, "tone": 4.54, "infl": 2.43, "infl_lag3": 2.35, "implied": 2.59, "gap": 1.95, "spx": 6032.38, "ndx": 20930.37, "us2y": 4.25, "us10y": 4.32}, {"ym": "2024-12", "count": 2, "tone": 3.89, "infl": 2.65, "infl_lag3": 2.24, "implied": 1.76, "gap": 2.13, "spx": 5881.63, "ndx": 21012.17, "us2y": 4.23, "us10y": 4.37}, {"ym": "2025-01", "count": 4, "tone": 5.45, "infl": 2.63, "infl_lag3": 2.26, "implied": 1.91, "gap": 3.54, "spx": 6040.53, "ndx": 21478.05, "us2y": 4.28, "us10y": 4.64}, {"ym": "2025-02", "count": 8, "tone": 3.16, "infl": 2.73, "infl_lag3": 2.43, "implied": 3.22, "gap": -0.06, "spx": 5954.5, "ndx": 20884.41, "us2y": 4.21, "us10y": 4.43}, {"ym": "2025-03", "count": 4, "tone": 3.06, "infl": 2.18, "infl_lag3": 2.65, "implied": 4.84, "gap": -1.78, "spx": 5611.85, "ndx": 19278.45, "us2y": 3.98, "us10y": 4.28}, {"ym": "2025-04", "count": 8, "tone": 2.33, "infl": 2.89, "infl_lag3": 2.63, "implied": 4.67, "gap": -2.34, "spx": 5569.06, "ndx": 19571.02, "us2y": 3.81, "us10y": 4.31}, {"ym": "2025-05", "count": 8, "tone": 1.07, "infl": 2.69, "infl_lag3": 2.73, "implied": 5.42, "gap": -4.35, "spx": 5911.69, "ndx": 21340.99, "us2y": 3.94, "us10y": 4.49}, {"ym": "2025-06", "count": 6, "tone": 1.39, "infl": 2.38, "infl_lag3": 2.18, "implied": 1.37, "gap": 0.02, "spx": 6204.95, "ndx": 22679.01, "us2y": 3.9, "us10y": 4.43}, {"ym": "2025-07", "count": 4, "tone": 2.84, "infl": 2.79, "infl_lag3": 2.89, "implied": 6.61, "gap": -3.77, "spx": 6339.39, "ndx": 23218.12, "us2y": 3.89, "us10y": 4.45}, {"ym": "2025-08", "count": 5, "tone": 4.45, "infl": 2.69, "infl_lag3": 2.69, "implied": 5.15, "gap": -0.7, "spx": 6460.26, "ndx": 23415.42, "us2y": 3.71, "us10y": 4.32}, {"ym": "2025-09", "count": 4, "tone": 3.69, "infl": 2.8, "infl_lag3": 2.38, "implied": 2.83, "gap": 0.86, "spx": 6688.46, "ndx": 24679.99, "us2y": 3.58, "us10y": 4.17}, {"ym": "2025-10", "count": 4, "tone": 1.89, "infl": 2.73, "infl_lag3": 2.79, "implied": 5.88, "gap": -3.99, "spx": 6840.2, "ndx": 25858.13, "us2y": 3.53, "us10y": 4.11}, {"ym": "2025-11", "count": 6, "tone": 2.06, "infl": 2.7, "infl_lag3": 2.69, "implied": 5.14, "gap": -3.08, "spx": 6849.09, "ndx": 25434.89, "us2y": 3.57, "us10y": 4.15}, {"ym": "2025-12", "count": 1, "tone": 1.53, "infl": 3.19, "infl_lag3": 2.8, "implied": 5.99, "gap": -4.46, "spx": 6845.5, "ndx": 25249.85, "us2y": 3.53, "us10y": 4.22}, {"ym": "2026-01", "count": 5, "tone": 1.39, "infl": 2.59, "infl_lag3": 2.73, "implied": 5.42, "gap": -4.03, "spx": 6939.03, "ndx": 25552.39, "us2y": 3.56, "us10y": 4.27}, {"ym": "2026-02", "count": 4, "tone": 2.13, "infl": 2.59, "infl_lag3": 2.7, "implied": 5.24, "gap": -3.11, "spx": 6878.88, "ndx": 24960.04, "us2y": 3.49, "us10y": 4.19}, {"ym": "2026-03", "count": 5, "tone": 4.31, "infl": 2.3, "infl_lag3": 3.19, "implied": 8.89, "gap": -4.58, "spx": 6528.52, "ndx": 23740.19, "us2y": 3.73, "us10y": 4.32}, {"ym": "2026-04", "count": 2, "tone": 5.35, "infl": 3.28, "infl_lag3": 2.59, "implied": 4.37, "gap": 0.98, "spx": 7209.01, "ndx": 27452.12, "us2y": 3.8, "us10y": 4.39}, {"ym": "2026-05", "count": 5, "tone": 5.2, "infl": 3.54, "infl_lag3": 2.59, "implied": 4.36, "gap": 0.84, "spx": 7580.06, "ndx": 30333.18, "us2y": 4.0, "us10y": 4.56}, {"ym": "2026-06", "count": 0, "tone": 4.7, "infl": 3.04, "infl_lag3": 2.3, "implied": 2.2, "gap": 2.5, "spx": 7499.36, "ndx": 30276.35, "us2y": 4.12, "us10y": 4.52}, {"ym": "2026-07", "count": 4, "tone": 11.64, "infl": 2.39, "infl_lag3": 3.28, "implied": 9.51, "gap": 2.13, "spx": 7489.72, "ndx": 28274.2, "us2y": 4.23, "us10y": 4.66}, {"ym": "2026-08", "count": 2, "tone": 18.21, "infl": 2.4, "infl_lag3": 3.54, "implied": 11.44, "gap": 6.77, "spx": 7686.14, "ndx": 29456.97, "us2y": 4.23, "us10y": 4.75}, {"ym": "2026-09", "count": 6, "tone": 12.65, "infl": 2.66, "infl_lag3": 3.04, "implied": 7.74, "gap": 4.91, "spx": 7651.54, "ndx": 30408.5, "us2y": 4.66, "us10y": 5.02}, {"ym": "2026-10", "count": 2, "tone": 12.58, "infl": 2.98, "infl_lag3": 2.39, "implied": 2.88, "gap": 9.7, "spx": 7580.07, "ndx": 28384.85, "us2y": 4.76, "us10y": 5.16}, {"ym": "2026-11", "count": 7, "tone": 13.74, "infl": 3.04, "infl_lag3": 2.4, "implied": 2.97, "gap": 10.77, "spx": 7344.73, "ndx": 27065.43, "us2y": 4.69, "us10y": 4.98}, {"ym": "2026-12", "count": 1, "tone": 16.48, "infl": 3.31, "infl_lag3": 2.66, "implied": 4.92, "gap": 11.56, "spx": 7196.6, "ndx": 27406.29, "us2y": 4.78, "us10y": 4.97}], "speeches": [{"date": "2026-12-16", "speaker": "Vice Chair for Supervision Michelle W. Bowman", "weight": 1.5, "hawk": 13.4, "dove": 2.22, "score": 0.6, "title": "Cross Currents in the U.S. Economy and Outlook for Monetary Policy"}, {"date": "2026-11-20", "speaker": "Governor Lisa D. Cook", "weight": 1.0, "hawk": 18.1, "dove": 1.5, "score": 0.735, "title": "The U.S. Economy in Global Context"}, {"date": "2026-11-19", "speaker": "Vice Chair Philip N. Jefferson", "weight": 1.5, "hawk": 2.6, "dove": 0.0, "score": 0.464, "title": "Monetary Policy amid Frequent and Complex Shocks"}, {"date": "2026-11-18", "speaker": "Governor Michael S. Barr", "weight": 1.0, "hawk": 3.0, "dove": 0.0, "score": 0.5, "title": "Investing in America’s Underserved Communities"}, {"date": "2026-11-16", "speaker": "Chairman Kevin Warsh", "weight": 1.0, "hawk": 0.0, "dove": 2.3, "score": -0.434, "title": "Opening Remarks"}, {"date": "2026-11-13", "speaker": "Vice Chair Philip N. Jefferson", "weight": 1.5, "hawk": 2.8, "dove": 2.1, "score": 0.089, "title": "New Technology, Old Questions: Productivity Puzzles  and the Macroeconomy "}, {"date": "2026-11-10", "speaker": "Governor Christopher J. Waller", "weight": 1.0, "hawk": 12.0, "dove": 3.3, "score": 0.475, "title": "The Economic Outlook and Some Thoughts on Labor Market Dynamism"}, {"date": "2026-11-10", "speaker": "Vice Chair for Supervision Michelle W. Bowman", "weight": 1.5, "hawk": 8.4, "dove": 3.82, "score": 0.301, "title": "The U.S. Economy and Considerations for Monetary Policy"}, {"date": "2026-10-08", "speaker": "Governor Christopher J. Waller", "weight": 1.0, "hawk": 16.0, "dove": 5.5, "score": 0.429, "title": "The Signaling Value of the Summary of Economic Projections"}, {"date": "2026-10-01", "speaker": "Vice Chair Philip N. Jefferson", "weight": 1.5, "hawk": 11.4, "dove": 5.3, "score": 0.31, "title": "The U.S. Economy and Monetary Policy"}, {"date": "2026-09-30", "speaker": "Governor Lisa D. Cook", "weight": 1.0, "hawk": 3.7, "dove": 3.0, "score": 0.072, "title": "The Dual Mandate in Rural America"}, {"date": "2026-09-29", "speaker": "Governor Michael S. Barr", "weight": 1.0, "hawk": 1.7, "dove": 4.6, "score": -0.312, "title": "Economic Conditions and Monetary Policy"}], "backtest": [{"regime": "Gap > +7 极端偏鹰 (全部触发月)", "horizon": "1M", "n": 20, "spx_wr": 50.0, "spx_ret": -0.06, "ndx_wr": 45.0, "ndx_ret": 0.15, "us2y_wr": 40.0, "us2y_bp": 6.0, "us10y_wr": 45.0, "us10y_bp": 5.1}, {"regime": "Gap > +7 极端偏鹰 (全部触发月)", "horizon": "3M", "n": 18, "spx_wr": 55.6, "spx_ret": 1.11, "ndx_wr": 66.7, "ndx_ret": 1.89, "us2y_wr": 44.4, "us2y_bp": 6.7, "us10y_wr": 50.0, "us10y_bp": 9.4}, {"regime": "Gap > +7 极端偏鹰 (全部触发月)", "horizon": "6M", "n": 18, "spx_wr": 66.7, "spx_ret": 5.97, "ndx_wr": 83.3, "ndx_ret": 8.68, "us2y_wr": 61.1, "us2y_bp": 23.9, "us10y_wr": 38.9, "us10y_bp": 19.9}, {"regime": "Gap > +7 极端偏鹰 (全部触发月)", "horizon": "12M", "n": 18, "spx_wr": 83.3, "spx_ret": 16.43, "ndx_wr": 88.9, "ndx_ret": 20.8, "us2y_wr": 38.9, "us2y_bp": 16.1, "us10y_wr": 44.4, "us10y_bp": 18.1}, {"regime": "Gap > +7 极端偏鹰 (独立事件≥3M)", "horizon": "1M", "n": 10, "spx_wr": 50.0, "spx_ret": 0.18, "ndx_wr": 40.0, "ndx_ret": 0.58, "us2y_wr": 30.0, "us2y_bp": 9.5, "us10y_wr": 40.0, "us10y_bp": 6.2}, {"regime": "Gap > +7 极端偏鹰 (独立事件≥3M)", "horizon": "3M", "n": 9, "spx_wr": 55.6, "spx_ret": 1.24, "ndx_wr": 66.7, "ndx_ret": 2.25, "us2y_wr": 44.4, "us2y_bp": 7.2, "us10y_wr": 55.6, "us10y_bp": 5.7}, {"regime": "Gap > +7 极端偏鹰 (独立事件≥3M)", "horizon": "6M", "n": 9, "spx_wr": 66.7, "spx_ret": 6.91, "ndx_wr": 88.9, "ndx_ret": 11.83, "us2y_wr": 55.6, "us2y_bp": 20.8, "us10y_wr": 33.3, "us10y_bp": 14.2}, {"regime": "Gap > +7 极端偏鹰 (独立事件≥3M)", "horizon": "12M", "n": 9, "spx_wr": 77.8, "spx_ret": 15.57, "ndx_wr": 88.9, "ndx_ret": 22.75, "us2y_wr": 22.2, "us2y_bp": 31.1, "us10y_wr": 33.3, "us10y_bp": 32.0}, {"regime": "Gap < -7 极端偏鸽 (全部/独立触发)", "horizon": "1M", "n": 6, "spx_wr": 83.3, "spx_ret": 1.06, "ndx_wr": 66.7, "ndx_ret": 0.24, "us2y_wr": 50.0, "us2y_bp": 2.5, "us10y_wr": 50.0, "us10y_bp": -4.5}, {"regime": "Gap < -7 极端偏鸽 (全部/独立触发)", "horizon": "3M", "n": 6, "spx_wr": 100.0, "spx_ret": 3.79, "ndx_wr": 83.3, "ndx_ret": 4.62, "us2y_wr": 16.7, "us2y_bp": 6.5, "us10y_wr": 50.0, "us10y_bp": 3.5}, {"regime": "Gap < -7 极端偏鸽 (全部/独立触发)", "horizon": "6M", "n": 6, "spx_wr": 100.0, "spx_ret": 7.17, "ndx_wr": 83.3, "ndx_ret": 11.15, "us2y_wr": 16.7, "us2y_bp": 10.3, "us10y_wr": 50.0, "us10y_bp": 14.8}, {"regime": "Gap < -7 极端偏鸽 (全部/独立触发)", "horizon": "12M", "n": 6, "spx_wr": 100.0, "spx_ret": 14.25, "ndx_wr": 100.0, "ndx_ret": 23.46, "us2y_wr": 16.7, "us2y_bp": -13.3, "us10y_wr": 66.7, "us10y_bp": -9.2}, {"regime": "全样本基准 (2010-2026 全部月份)", "horizon": "1M", "n": 200, "spx_wr": 64.0, "spx_ret": 0.99, "ndx_wr": 62.5, "ndx_ret": 1.44, "us2y_wr": 42.0, "us2y_bp": 1.9, "us10y_wr": 48.0, "us10y_bp": 0.4}, {"regime": "全样本基准 (2010-2026 全部月份)", "horizon": "3M", "n": 198, "spx_wr": 74.2, "spx_ret": 3.12, "ndx_wr": 75.8, "ndx_ret": 4.49, "us2y_wr": 39.9, "us2y_bp": 5.9, "us10y_wr": 48.0, "us10y_bp": 1.9}, {"regime": "全样本基准 (2010-2026 全部月份)", "horizon": "6M", "n": 195, "spx_wr": 79.5, "spx_ret": 6.42, "ndx_wr": 81.0, "ndx_ret": 9.34, "us2y_wr": 39.0, "us2y_bp": 11.9, "us10y_wr": 47.7, "us10y_bp": 4.6}, {"regime": "全样本基准 (2010-2026 全部月份)", "horizon": "12M", "n": 189, "spx_wr": 85.7, "spx_ret": 12.9, "ndx_wr": 91.5, "ndx_ret": 19.21, "us2y_wr": 35.4, "us2y_bp": 22.5, "us10y_wr": 45.5, "us10y_bp": 7.8}]};
+    const monthly = DATA.monthly;
+    const dates = monthly.map(d => d.ym);
+
+    // Chart 1: Tone vs 1Y Inflation (lag 3M)
+    const c1 = echarts.init(document.getElementById('chart1'));
+    c1.setOption({
+      tooltip: {
+        trigger: 'axis',
+        axisPointer: { type: 'cross' }
+      },
+      legend: { top: 0, data: ['美联储政策语气 (Fed Tone)', '1Y 预期通胀率 (右移 3M, %)', '通胀隐含联储语气'] },
+      grid: { left: 58, right: 64, top: 44, bottom: 70 },
+      xAxis: { type: 'category', data: dates, boundaryGap: false },
+      yAxis: [
+        {
+          type: 'value',
+          name: 'Fed Tone',
+          min: -17,
+          max: 23,
+          axisLine: { show: true, lineStyle: { color: '#9E1B22' } },
+          splitLine: { lineStyle: { type: 'dashed', color: '#E5E7EB' } }
+        },
+        {
+          type: 'value',
+          name: '1Y 预期通胀 (%)',
+          min: +(2.0 - 17 / 7.449).toFixed(2),
+          max: +(2.0 + 23 / 7.449).toFixed(2),
+          axisLine: { show: true, lineStyle: { color: '#1F4E79' } },
+          axisLabel: { formatter: v => v.toFixed(1) + '%' },
+          splitLine: { show: false }
+        }
+      ],
+      dataZoom: [
+        { type: 'inside', start: 0, end: 100 },
+        { type: 'slider', bottom: 10, height: 24, start: 0, end: 100 }
+      ],
+      series: [
+        {
+          name: '美联储政策语气 (Fed Tone)',
+          type: 'line',
+          yAxisIndex: 0,
+          data: monthly.map(d => d.tone),
+          smooth: 0.15,
+          symbol: 'none',
+          lineStyle: { width: 2.6, color: '#9E1B22' },
+          itemStyle: { color: '#9E1B22' },
+          markLine: {
+            silent: true,
+            symbol: 'none',
+            lineStyle: { color: '#6B7280', type: 'solid', width: 1.2 },
+            data: [{ yAxis: 0, name: '中性轴' }]
+          }
+        },
+        {
+          name: '1Y 预期通胀率 (右移 3M, %)',
+          type: 'line',
+          yAxisIndex: 1,
+          data: monthly.map(d => d.infl_lag3),
+          smooth: 0.15,
+          symbol: 'none',
+          lineStyle: { width: 2.2, color: '#1F4E79' },
+          itemStyle: { color: '#1F4E79' }
+        },
+        {
+          name: '通胀隐含联储语气',
+          type: 'line',
+          yAxisIndex: 0,
+          data: monthly.map(d => d.implied),
+          smooth: 0.15,
+          symbol: 'none',
+          lineStyle: { width: 1, type: 'dotted', color: '#93C5FD' },
+          itemStyle: { color: '#93C5FD' }
+        }
+      ]
+    });
+
+    // Chart 2: Hawkish Gap + SPX + US2Y (2 stacked grids)
+    const valid = monthly.filter(d => d.gap !== null);
+    const vDates = valid.map(d => d.ym);
+    const c2 = echarts.init(document.getElementById('chart2'));
+    c2.setOption({
+      tooltip: { trigger: 'axis', axisPointer: { type: 'cross' } },
+      axisPointer: { link: [{ xAxisIndex: 'all' }] },
+      legend: { top: 0, data: ['背离度 (Hawkish Gap)', '标普 500 (SPX)', '美债 2Y 收益率 (%)'] },
+      grid: [
+        { left: 60, right: 64, top: 44, height: '38%' },
+        { left: 60, right: 64, top: '54%', height: '31%' }
+      ],
+      xAxis: [
+        { type: 'category', data: vDates, gridIndex: 0, axisLabel: { show: false } },
+        { type: 'category', data: vDates, gridIndex: 1 }
+      ],
+      yAxis: [
+        {
+          type: 'value',
+          name: 'Hawkish Gap',
+          gridIndex: 0,
+          splitLine: { lineStyle: { type: 'dashed', color: '#E5E7EB' } }
+        },
+        {
+          type: 'log',
+          name: 'SPX (对数)',
+          gridIndex: 1,
+          min: 1000,
+          max: 8000,
+          axisLine: { show: true, lineStyle: { color: '#111827' } },
+          splitLine: { lineStyle: { type: 'dashed', color: '#E5E7EB' } }
+        },
+        {
+          type: 'value',
+          name: '美债 2Y (%)',
+          gridIndex: 1,
+          min: 0,
+          max: 5.5,
+          axisLine: { show: true, lineStyle: { color: '#D97706' } },
+          axisLabel: { formatter: v => v + '%' },
+          splitLine: { show: false }
+        }
+      ],
+      dataZoom: [
+        { type: 'inside', xAxisIndex: [0, 1], start: 0, end: 100 },
+        { type: 'slider', xAxisIndex: [0, 1], bottom: 8, height: 22, start: 0, end: 100 }
+      ],
+      series: [
+        {
+          name: '背离度 (Hawkish Gap)',
+          type: 'bar',
+          xAxisIndex: 0,
+          yAxisIndex: 0,
+          data: valid.map(d => ({
+            value: d.gap,
+            itemStyle: {
+              color: d.gap > 7 ? '#9E1B22' : (d.gap > 0 ? '#E5A3A6' : (d.gap < -7 ? '#1E7E5B' : '#95CBB2'))
+            }
+          })),
+          markLine: {
+            silent: true,
+            symbol: 'none',
+            data: [
+              { yAxis: 7, lineStyle: { color: '#9E1B22', type: 'dashed', width: 1.5 }, label: { formatter: '+7 极端偏鹰' } },
+              { yAxis: -7, lineStyle: { color: '#1E7E5B', type: 'dashed', width: 1.5 }, label: { formatter: '-7 极端偏鸽' } }
+            ]
+          }
+        },
+        {
+          name: '标普 500 (SPX)',
+          type: 'line',
+          xAxisIndex: 1,
+          yAxisIndex: 1,
+          symbol: 'none',
+          lineStyle: { width: 2.2, color: '#111827' },
+          itemStyle: { color: '#111827' },
+          data: valid.map(d => d.spx)
+        },
+        {
+          name: '美债 2Y 收益率 (%)',
+          type: 'line',
+          xAxisIndex: 1,
+          yAxisIndex: 2,
+          symbol: 'none',
+          lineStyle: { width: 2.0, type: 'dashed', color: '#D97706' },
+          itemStyle: { color: '#D97706' },
+          data: valid.map(d => d.us2y)
+        }
+      ]
+    });
+
+    // Chart 3: Cross-asset winrate grouped bar with mode switcher
+    const c3 = echarts.init(document.getElementById('chart3'));
+    function renderChart3(mode) {
+      const hawkPrefix = mode === 'all' ? 'Gap > +7 极端偏鹰 (全部' : 'Gap > +7 极端偏鹰 (独立';
+      const horizons = ['1M', '3M', '6M', '12M'];
+      const getRows = pref => {
+        const list = DATA.backtest.filter(r => r.regime.startsWith(pref));
+        return horizons.map(h => list.find(x => x.horizon === h));
+      };
+      const hawk = getRows(hawkPrefix);
+      const base = getRows('全样本基准');
+      const dove = getRows('Gap < -7');
+
+      const cats = [
+        'SPX 1M', 'SPX 3M', 'SPX 6M', 'SPX 12M',
+        'NDX 1M', 'NDX 3M', 'NDX 6M', 'NDX 12M',
+        '美债2Y 1M', '美债2Y 3M', '美债2Y 6M', '美债2Y 12M'
+      ];
+      const pack = arr => [
+        ...arr.map(r => ({ value: r.spx_wr, extra: `均幅 ${r.spx_ret >= 0 ? '+' : ''}${r.spx_ret}% (n=${r.n})` })),
+        ...arr.map(r => ({ value: r.ndx_wr, extra: `均幅 ${r.ndx_ret >= 0 ? '+' : ''}${r.ndx_ret}% (n=${r.n})` })),
+        ...arr.map(r => ({ value: r.us2y_wr, extra: `均变 ${r.us2y_bp >= 0 ? '+' : ''}${r.us2y_bp}bp (n=${r.n})` }))
+      ];
+
+      c3.setOption({
+        tooltip: {
+          trigger: 'axis',
+          axisPointer: { type: 'shadow' },
+          formatter: params => {
+            let html = `<b>${params[0].axisValue}</b><br/>`;
+            params.forEach(p => {
+              html += `${p.marker} ${p.seriesName}: <b>${p.value}%</b> · ${p.data.extra}<br/>`;
+            });
+            return html;
+          }
+        },
+        legend: { top: 0, data: ['Gap > +7 极端偏鹰', '全样本基准', 'Gap < -7 极端偏鸽'] },
+        grid: { left: 52, right: 24, top: 44, bottom: 48 },
+        xAxis: { type: 'category', data: cats, axisLabel: { interval: 0, rotate: 20 } },
+        yAxis: { type: 'value', max: 100, axisLabel: { formatter: '{value}%' }, splitLine: { lineStyle: { type: 'dashed' } } },
+        series: [
+          {
+            name: 'Gap > +7 极端偏鹰',
+            type: 'bar',
+            itemStyle: { color: '#9E1B22' },
+            data: pack(hawk),
+            markLine: { silent: true, symbol: 'none', lineStyle: { color: '#9CA3AF', type: 'dashed' }, data: [{ yAxis: 50 }] }
+          },
+          {
+            name: '全样本基准',
+            type: 'bar',
+            itemStyle: { color: '#9CA3AF' },
+            data: pack(base)
+          },
+          {
+            name: 'Gap < -7 极端偏鸽',
+            type: 'bar',
+            itemStyle: { color: '#1E7E5B' },
+            data: pack(dove)
+          }
+        ]
+      });
+    }
+    renderChart3('all');
+
+    document.querySelectorAll('#modeSwitch button').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#modeSwitch button').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        renderChart3(btn.dataset.mode);
+      });
+    });
+
+    // Render recent speeches table
+    const tbody = document.querySelector('#speechTable tbody');
+    DATA.speeches.forEach(s => {
+      const tr = document.createElement('tr');
+      const cls = s.score >= 0 ? 'hawk' : 'dove';
+      const sign = s.score >= 0 ? '+' : '';
+      tr.innerHTML = `
+        <td style="white-space:nowrap;">${s.date}</td>
+        <td>${s.speaker}</td>
+        <td>${s.weight}x</td>
+        <td>${s.hawk}</td>
+        <td>${s.dove}</td>
+        <td><span class="tag ${cls}">${sign}${s.score.toFixed(3)}</span></td>
+        <td>${s.title}</td>
+      `;
+      tbody.appendChild(tr);
+    });
+
+    window.addEventListener('resize', () => { c1.resize(); c2.resize(); c3.resize(); });
+  </script>
+</body>
+</html>
